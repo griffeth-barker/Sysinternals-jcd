@@ -32,3 +32,19 @@ stages:
         parameters:
           srcPath: '.'
       displayName: "Build jcd"
+
+    - job: "Build_jcd_Windows"
+      pool:
+        vmImage: "windows-latest"
+      displayName: "Build and test jcd (Windows)"
+      steps:
+      - checkout: SysinternalsJCD
+        persistCredentials: true
+
+      - script: cargo build --release
+        displayName: "Build jcd"
+
+      - powershell: |
+          cargo build --release
+          .\tests\run_all_tests.ps1
+        displayName: "Test jcd"
