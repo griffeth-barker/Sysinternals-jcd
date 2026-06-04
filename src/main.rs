@@ -15,7 +15,8 @@ const MAX_SEARCH_TIME_MS: u64 = 500; // Max time to spend searching (millisecond
 const MAX_IGNORE_PATTERNS: usize = 100; // Upper bound on loaded ignore patterns
 const MAX_COMPILED_REGEX_SIZE: usize = 1_000_000; // 1MB compiled regex size limit
 
-/// Get ignore file paths in priority order following XDG Base Directory Specification
+/// Get ignore file paths in priority order (Unix: XDG Base Directory Specification)
+#[cfg(not(windows))]
 fn get_ignore_file_paths() -> Vec<PathBuf> {
     let mut paths = Vec::new();
 
@@ -41,6 +42,33 @@ fn get_ignore_file_paths() -> Vec<PathBuf> {
 
     // 4. System-wide configuration
     paths.push(PathBuf::from("/etc/jcd/ignore"));
+
+    paths
+}
+
+/// Get ignore file paths in priority order (Windows config conventions)
+#[cfg(windows)]
+fn get_ignore_file_paths() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+
+    // 1. Project-local ignore file (highest precedence)
+    if let Ok(current_dir) = env::current_dir() {
+        paths.push(current_dir.join(".jcdignore"));
+    }
+
+    // 2. User roaming config directory (%APPDATA%\jcd\ignore)
+    if let Ok(appdata) = env::var("APPDATA") {
+        paths.push(PathBuf::from(appdata).join("jcd").join("ignore"));
+    }
+
+    // 3. Legacy dotfile in user profile (%USERPROFILE%\.jcdignore)
+    if let Ok(profile) = env::var("USERPROFILE") {
+        paths.push(PathBuf::from(profile).join(".jcdignore"));
+    }
+
+    // 4. System-wide configuration (%PROGRAMDATA%\jcd\ignore)
+    let programdata = env::var("PROGRAMDATA").unwrap_or_else(|_| "C:\\ProgramData".to_string());
+    paths.push(PathBuf::from(programdata).join("jcd").join("ignore"));
 
     paths
 }
@@ -544,18 +572,19 @@ fn find_matching_directories(
         return matches;
     }
 
-    // Handle absolute paths
-    if search_term.starts_with('/') {
+    // Handle absolute paths (Unix: /path, Windows: C:\path, \\UNC\path)
+    if Path::new(search_term).is_absolute() {
         if is_debug_enabled() {
             eprintln!("DEBUG: Processing absolute path: {}", search_term);
         }
         let path = Path::new(search_term);
 
-        if search_term.ends_with('/') {
+        if search_term.ends_with('/') || search_term.ends_with('\\') {
             if is_debug_enabled() {
-                eprintln!("DEBUG: Absolute path ends with slash - exploring subdirectories");
+                eprintln!("DEBUG: Absolute path ends with separator - exploring subdirectories");
             }
-            let dir_path = Path::new(&search_term[..search_term.len() - 1]);
+            let trimmed = search_term.trim_end_matches(['/', '\\']);
+            let dir_path = Path::new(trimmed);
             if dir_path.exists() && dir_path.is_dir() {
                 let mut subdir_matches = Vec::new();
                 search_absolute_pattern(dir_path, "", &mut subdir_matches, case_sensitive);
@@ -583,9 +612,8 @@ fn find_matching_directories(
                 if is_debug_enabled() {
                     eprintln!("DEBUG: Directory doesn't exist, treating as pattern search");
                 }
-                let search_term_no_slash = &search_term[..search_term.len() - 1];
                 let (search_root, search_pattern) =
-                    find_search_root_and_pattern(search_term_no_slash);
+                    find_search_root_and_pattern(trimmed);
                 if let Some(root) = search_root {
                     search_absolute_pattern(&root, &search_pattern, &mut matches, case_sensitive);
                 }
@@ -618,10 +646,10 @@ fn find_matching_directories(
         return finalize_matches(matches);
     }
 
-    // Handle path-like patterns (contains '/')
-    if search_term.contains('/') {
+    // Handle path-like patterns (contains '/' or '\')
+    if search_term.contains('/') || search_term.contains('\\') {
         if is_debug_enabled() {
-            eprintln!("DEBUG: Processing path-like pattern with '/'");
+            eprintln!("DEBUG: Processing path-like pattern with separator");
         }
         let mut context = SearchContext::new();
         search_path_pattern_fast(
@@ -1105,7 +1133,8 @@ fn search_path_pattern_fast(
         );
     }
 
-    let parts: Vec<&str> = search_term.split('/').collect();
+    // Split on both forward and back slashes for cross-platform compatibility
+    let parts: Vec<&str> = search_term.split(['/', '\\']).filter(|s| !s.is_empty()).collect();
     if parts.is_empty() || !context.should_continue() {
         if is_debug_enabled() {
             eprintln!(
