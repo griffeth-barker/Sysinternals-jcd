@@ -1,6 +1,6 @@
 # Sysinternals jcd - Enhanced Directory Navigation Tool
 
-`jcd` (jump change directory) is a Rust-based command-line tool that provides enhanced directory navigation with substring matching and smart selection. It's like the `cd` command, but with superpowers! 'jcd' is part of the Sysinternals tool suite.
+`jcd` (jump change directory) is a Rust-based command-line tool that provides enhanced directory navigation with substring matching and smart selection. It's like the `cd` command, but with superpowers! 'jcd' is part of the Sysinternals tool suite. Supports **Linux**, **macOS**, and **Windows** (PowerShell 5.1+).
 
 ![JCD Demo](https://github.com/microsoft/jcd/blob/main/assets/jcd.gif?raw=true)
 

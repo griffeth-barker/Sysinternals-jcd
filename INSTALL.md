@@ -108,3 +108,40 @@ sudo rpm -Uvh https://packages.microsoft.com/config/sles/15/packages-microsoft-p
 sudo zypper install jcd
 source /usr/bin/jcd_function.sh
 ```
+
+## Windows
+
+**Prerequisites:** Rust toolchain ([rustup.rs](https://rustup.rs)), PowerShell 5.1+
+
+#### 1. Build from source
+```powershell
+git clone https://github.com/microsoft/jcd
+cd jcd
+cargo build --release
+```
+
+#### 2. Add to PowerShell profile
+Add the following line to your PowerShell profile (`$PROFILE`):
+```powershell
+. C:\path\to\jcd\target\release\jcd_profile.ps1
+```
+
+To find or create your profile file:
+```powershell
+notepad $PROFILE
+```
+
+#### 3. (Optional) Override binary location
+If the binary is not alongside `jcd_profile.ps1`, set `$env:JCD_BINARY` to its full path:
+```powershell
+$env:JCD_BINARY = "C:\tools\jcd.exe"
+```
+
+#### Ignore file locations (Windows)
+
+| Priority | Path |
+|---|---|
+| 1 (highest) | `.jcdignore` in current directory |
+| 2 | `%APPDATA%\jcd\ignore` |
+| 3 | `%USERPROFILE%\.jcdignore` |
+| 4 | `%PROGRAMDATA%\jcd\ignore` |
